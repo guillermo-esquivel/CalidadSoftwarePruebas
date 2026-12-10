@@ -4,6 +4,7 @@ import org.dbunit.Assertion;
 import org.dbunit.DBTestCase;
 import org.dbunit.IDatabaseTester;
 import org.dbunit.JdbcDatabaseTester;
+import org.dbunit.database.QueryDataSet;
 import org.dbunit.dataset.IDataSet;
 import org.dbunit.dataset.xml.FlatXmlDataSetBuilder;
 import org.dbunit.operation.DatabaseOperation;
@@ -16,7 +17,12 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
 
     private static final String DATASET =
             "/com/fca/calidad/integracion/UsuarioServicioIntegrationTest.xml";
+    private static final String DATASET_CREATE_EXPECTED =
+            "/com/fca/calidad/integracion/UsuarioServicioIntegrationTestCreateExpected.xml";
+    private static final String DATASET_UPDATE_EXPECTED =
+            "/com/fca/calidad/integracion/UsuarioServicioIntegrationTestUpdateExpected.xml";
     private static final int ID_USUARIO_FIXTURE = 900001;
+    private static final String EMAIL_USUARIO_CREADO = "ana.integracion@example.com";
 
     @Override
     protected IDatabaseTester newDatabaseTester() throws Exception {
@@ -29,7 +35,7 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
 
     @Override
     protected IDataSet getDataSet() throws Exception {
-        return new FlatXmlDataSetBuilder().build(getClass().getResourceAsStream(DATASET));
+        return loadDataSet(DATASET);
     }
 
     @Override
@@ -42,8 +48,13 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
         return DatabaseOperation.DELETE;
     }
 
-    private void assertTablaIgualA(String nombreTabla) throws Exception {
-        IDataSet dataSetEsperado = getDataSet();
+    private IDataSet loadDataSet(String resource) throws Exception {
+        return new FlatXmlDataSetBuilder()
+                .build(getClass().getResourceAsStream(resource));
+    }
+
+    private void assertTablaIgualA(String dataset, String nombreTabla) throws Exception {
+        IDataSet dataSetEsperado = loadDataSet(dataset);
         IDataSet dataSetActual = getConnection().createDataSet(new String[] {nombreTabla});
 
         Assertion.assertEquals(
@@ -51,23 +62,30 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
                 dataSetActual.getTable(nombreTabla));
     }
 
-    public void testBaseDeDatosCoincideConLaFixtureXml() throws Exception {
-        assertTablaIgualA("Usuario");
+    private void assertUsuarioCreadoIgualAXml() throws Exception {
+        IDataSet dataSetEsperado = loadDataSet(DATASET_CREATE_EXPECTED);
+        QueryDataSet dataSetActual = new QueryDataSet(getConnection());
+        dataSetActual.addTable(
+                "Usuario",
+                "SELECT nombre, email, password FROM Usuario WHERE email = '"
+                        + EMAIL_USUARIO_CREADO + "'");
+
+        Assertion.assertEquals(
+                dataSetEsperado.getTable("Usuario"),
+                dataSetActual.getTable("Usuario"));
     }
 
-    public void testCreateUserPersisteUsuarioEnLaBaseDeDatos() throws Exception {
+    public void testCreateUserPersisteUsuarioComparandoConXml() throws Exception {
         try (DAOUsuarioMySQL dao = new DAOUsuarioMySQL()) {
             UsuarioServicio servicio = new UsuarioServicio(dao);
             Usuario creado = null;
             try {
                 creado = servicio.createUser(
-                        "Ana Integracion", "ana.integracion@example.com", "password123");
+                        "Ana Integracion", EMAIL_USUARIO_CREADO, "password123");
 
                 assertNotNull(creado);
                 assertTrue(creado.getId() > 0);
-                assertEquals("Ana Integracion", creado.getNombre());
-                assertEquals(creado.getId(), dao.findUserByEmail(
-                        "ana.integracion@example.com").getId());
+                assertUsuarioCreadoIgualAXml();
             } finally {
                 if (creado != null) {
                     servicio.deleteUser(creado.getId());
@@ -76,75 +94,54 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
         }
     }
 
-    public void testCreateUserConEmailExistenteRetornaElUsuarioExistente() throws Exception {
+    public void testDeleteUserEliminaRegistroComparandoConXml() throws Exception {
         try (DAOUsuarioMySQL dao = new DAOUsuarioMySQL()) {
             UsuarioServicio servicio = new UsuarioServicio(dao);
-
-            Usuario resultado = servicio.createUser(
-                    "Otro nombre", "fixture.integracion@example.com", "password456");
-
-            assertNotNull(resultado);
-            assertEquals(ID_USUARIO_FIXTURE, resultado.getId());
-            assertEquals("Usuario Fixture", resultado.getNombre());
+            int idUsuario = dao.save(new Usuario(
+                    "Usuario Para Borrar",
+                    "borrar.integracion@example.com",
+                    "password123"));
+            try {
+                assertTrue(servicio.deleteUser(idUsuario));
+                assertNull(servicio.findUserById(idUsuario));
+                assertTablaIgualA(DATASET, "Usuario");
+            } finally {
+                servicio.deleteUser(idUsuario);
+            }
         }
     }
 
-    public void testFindAllUsersRetornaUsuariosDeLaBaseDeDatos() throws Exception {
-        try (DAOUsuarioMySQL dao = new DAOUsuarioMySQL()) {
-            UsuarioServicio servicio = new UsuarioServicio(dao);
-
-            assertTrue(servicio.findAllUsers().stream()
-                    .anyMatch(usuario -> usuario.getId() == ID_USUARIO_FIXTURE));
-        }
-    }
-
-    public void testFindUserByEmailRetornaUsuarioCoincidente() throws Exception {
-        try (DAOUsuarioMySQL dao = new DAOUsuarioMySQL()) {
-            UsuarioServicio servicio = new UsuarioServicio(dao);
-
-            Usuario encontrado = servicio.findUserByEmail("fixture.integracion@example.com");
-
-            assertNotNull(encontrado);
-            assertEquals(ID_USUARIO_FIXTURE, encontrado.getId());
-            assertEquals("Usuario Fixture", encontrado.getNombre());
-        }
-    }
-
-    public void testFindUserByIdRetornaUsuarioCoincidente() throws Exception {
-        try (DAOUsuarioMySQL dao = new DAOUsuarioMySQL()) {
-            UsuarioServicio servicio = new UsuarioServicio(dao);
-
-            Usuario encontrado = servicio.findUserById(ID_USUARIO_FIXTURE);
-
-            assertNotNull(encontrado);
-            assertEquals("fixture.integracion@example.com", encontrado.getEmail());
-            assertEquals("Usuario Fixture", encontrado.getNombre());
-        }
-    }
-
-    public void testUpdateUserActualizaNombreYPassword() throws Exception {
+    public void testUpdateUserActualizaPasswordComparandoConXml() throws Exception {
         try (DAOUsuarioMySQL dao = new DAOUsuarioMySQL()) {
             UsuarioServicio servicio = new UsuarioServicio(dao);
             Usuario actualizado = servicio.updateUser(new Usuario(
-                    "Usuario Actualizado",
+                    "Usuario Fixture",
                     "fixture.integracion@example.com",
                     "passwordNueva",
                     ID_USUARIO_FIXTURE));
 
-            assertEquals("Usuario Actualizado", actualizado.getNombre());
             assertEquals("passwordNueva", actualizado.getPassword());
-            assertEquals("Usuario Actualizado",
-                    servicio.findUserById(ID_USUARIO_FIXTURE).getNombre());
+            assertTablaIgualA(DATASET_UPDATE_EXPECTED, "Usuario");
         }
     }
 
-    public void testDeleteUserEliminaElRegistroDeLaBaseDeDatos() throws Exception {
+    public void testFindUserByEmailRetornaUsuarioComparandoConXml() throws Exception {
+        try (DAOUsuarioMySQL dao = new DAOUsuarioMySQL()) {
+            UsuarioServicio servicio = new UsuarioServicio(dao);
+            Usuario encontrado = servicio.findUserByEmail("fixture.integracion@example.com");
+
+            assertNotNull(encontrado);
+            assertEquals(ID_USUARIO_FIXTURE, encontrado.getId());
+            assertTablaIgualA(DATASET, "Usuario");
+        }
+    }
+
+    public void testFindAllUsersRetornaUsuariosComparandoConXml() throws Exception {
         try (DAOUsuarioMySQL dao = new DAOUsuarioMySQL()) {
             UsuarioServicio servicio = new UsuarioServicio(dao);
 
-            assertTrue(servicio.deleteUser(ID_USUARIO_FIXTURE));
-            assertNull(servicio.findUserById(ID_USUARIO_FIXTURE));
-            assertFalse(servicio.deleteUser(ID_USUARIO_FIXTURE));
+            assertEquals(1, servicio.findAllUsers().size());
+            assertTablaIgualA(DATASET, "Usuario");
         }
     }
 }

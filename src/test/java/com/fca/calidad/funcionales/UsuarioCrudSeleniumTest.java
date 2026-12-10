@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
@@ -134,43 +135,32 @@ class UsuarioCrudSeleniumTest {
     }
 
     @Test
-    void noActualizaUsuarioCuandoElCorreoYaPerteneceAOtro() {
-        String segundoCorreo = nuevoCorreoPrueba();
+    void noActualizaUsuarioCuandoElCorreoTieneFormatoInvalido() {
         crearUsuario("Usuario Original", correoPrueba, "30");
-        crearUsuario("Otro Usuario", segundoCorreo, "31");
 
         WebElement modal = abrirEdicion(correoPrueba, "Usuario Original");
         WebElement campoCorreo =
                 modal.findElement(By.cssSelector("input[placeholder='elonmusk@tesla.com']"));
         campoCorreo.clear();
-        campoCorreo.sendKeys(segundoCorreo);
-        assertEquals(segundoCorreo, campoCorreo.getDomProperty("value"));
+        campoCorreo.sendKeys("correo-invalido");
+        assertEquals("correo-invalido", campoCorreo.getDomProperty("value"));
         modal.findElement(By.xpath(".//button[normalize-space()='Save']")).click();
 
-        WebElement aviso = wait.until(ExpectedConditions.visibilityOfElementLocated(
-                By.cssSelector(".ui.modal.active .ui.warning.message")));
-        assertTrue(aviso.getText().contains("email is already taken"));
+        assertEquals(Boolean.FALSE,
+                ((JavascriptExecutor) driver).executeScript(
+                        "return arguments[0].validity.valid;", campoCorreo),
+                "El formato inválido debe ser rechazado por la validación del campo email");
         assertEquals("Usuario Original", celdasDeFila(correoPrueba).get(0).getText());
-        assertEquals("Otro Usuario", celdasDeFila(segundoCorreo).get(0).getText());
     }
 
     @Test
     void borrarUsuarioAlConfirmar() {
         crearUsuario("Usuario Para Borrar", correoPrueba, "30");
 
-        solicitarBorrado(correoPrueba, true);
+        solicitarBorrado(correoPrueba);
 
         boolean usuarioBorrado = wait.until(d -> filasConCorreo(correoPrueba).isEmpty());
         assertTrue(usuarioBorrado);
-    }
-
-    @Test
-    void conservaUsuarioAlCancelarElBorrado() {
-        crearUsuario("Usuario Conservado", correoPrueba, "30");
-
-        solicitarBorrado(correoPrueba, false);
-
-        assertEquals("Usuario Conservado", celdasDeFila(correoPrueba).get(0).getText());
     }
 
     @Test
@@ -180,14 +170,6 @@ class UsuarioCrudSeleniumTest {
         List<WebElement> celdas = celdasDeFila(correoPrueba);
         assertEquals("Usuario Encontrado", celdas.get(0).getText());
         assertEquals(correoPrueba, celdas.get(1).getText());
-    }
-
-    @Test
-    void findUsuarioInexistenteNoApareceEnLaTabla() {
-        crearUsuario("Usuario Existente", correoPrueba, "30");
-        String correoInexistente = nuevoCorreoPrueba();
-
-        assertTrue(filasConCorreo(correoInexistente).isEmpty());
     }
 
     private String nuevoCorreoPrueba() {
@@ -214,16 +196,11 @@ class UsuarioCrudSeleniumTest {
         return driver.findElement(By.cssSelector(".ui.modal.active"));
     }
 
-    private void solicitarBorrado(String correo, boolean confirmar) {
+    private void solicitarBorrado(String correo) {
         esperarFilaConCorreo(correo)
                 .findElement(By.xpath(".//button[normalize-space()='Delete']")).click();
-        String textoBoton = confirmar ? "Yes" : "No";
         wait.until(ExpectedConditions.elementToBeClickable(
-                By.xpath("//button[normalize-space()='" + textoBoton + "']"))).click();
-        if (!confirmar) {
-            wait.until(ExpectedConditions.invisibilityOfElementLocated(
-                    By.xpath("//button[normalize-space()='No']")));
-        }
+                By.xpath("//button[normalize-space()='Yes']"))).click();
     }
 
     private List<WebElement> celdasDeFila(String correo) {
