@@ -21,8 +21,12 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
             // Establish the driver connector
             Class.forName("com.mysql.cj.jdbc.Driver");
             // Set the URI for connecting the MySql database
-            connection = DriverManager.getConnection("jdbc:mysql://localhost:3307/calidadSoftware2026", "root",
-                    "123456");
+            connection = DriverManager.getConnection(
+                    System.getenv().getOrDefault(
+                            "MYSQL_URL",
+                            "jdbc:mysql://localhost:3307/calidadSoftware2026"),
+                    System.getenv().getOrDefault("MYSQL_USER", "root"),
+                    System.getenv().getOrDefault("MYSQL_PASSWORD", "123456"));
         } catch (ClassNotFoundException | SQLException e) {
             throw new IllegalStateException("No se pudo conectar a la base de datos MySQL.", e);
         }

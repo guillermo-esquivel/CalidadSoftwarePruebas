@@ -28,9 +28,11 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
     protected IDatabaseTester newDatabaseTester() throws Exception {
         return new JdbcDatabaseTester(
                 "com.mysql.cj.jdbc.Driver",
-                "jdbc:mysql://localhost:3307/calidadSoftware2026",
-                "root",
-                "123456");
+                System.getenv().getOrDefault(
+                        "MYSQL_URL",
+                        "jdbc:mysql://localhost:3307/calidadSoftware2026"),
+                System.getenv().getOrDefault("MYSQL_USER", "root"),
+                System.getenv().getOrDefault("MYSQL_PASSWORD", "123456"));
     }
 
     @Override
