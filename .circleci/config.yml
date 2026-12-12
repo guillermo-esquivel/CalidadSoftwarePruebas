@@ -34,6 +34,9 @@ jobs:
           name: Build
           command: mvn -B -DskipTests clean package
       - run:
+          name: Test UsuarioServicio
+          command: mvn test -Dtest=UsuarioServicioTest
+      - run:
           name: Prepare MySQL
           command: |
             sudo apt-get update
