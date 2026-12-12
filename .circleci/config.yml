@@ -58,9 +58,8 @@ jobs:
       - run:
           name: Ejecutando pruebas integración
           command: mvn -B test -Dtest=UsuarioServicioIntegrationTest
-      - browser-tools/install-browser-tools:
-          install_firefox: false
-          install_geckodriver: false
+      - browser-tools/install_chrome
+      - browser-tools/install_chromedriver
       - run:
           name: Ejecutando pruebas funcionales
           command: mvn -B test -Dtest=UsuarioCrudSeleniumTest -Dselenium.headless=true -Dselenium.baseUrl=https://mern-crud-mpfr.onrender.com/
