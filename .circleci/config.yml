@@ -37,7 +37,7 @@ jobs:
           name: Build
           command: mvn -B -DskipTests clean package
       - run:
-          name: Test UsuarioServicio
+          name: Ejecutando pruebas unitarias
           command: mvn test -Dtest=UsuarioServicioTest
       - run:
           name: Prepare MySQL
