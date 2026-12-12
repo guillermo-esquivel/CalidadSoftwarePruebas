@@ -2,6 +2,9 @@
 # See: https://circleci.com/docs/reference/configuration-reference/
 version: 2.1
 
+orbs:
+  browser-tools: circleci/browser-tools@1.1
+
 # Define a job to be invoked later in a workflow.
 # See: https://circleci.com/docs/guides/orchestrate/jobs-steps/#jobs-overview & https://circleci.com/docs/reference/configuration-reference/#jobs
 jobs:
@@ -12,7 +15,7 @@ jobs:
     docker:
       # Specify the version you desire here
       # See: https://circleci.com/developer/images/image/cimg/openjdk
-      - image: cimg/openjdk:21.0
+      - image: cimg/openjdk:21.0-browser
         environment:
           MYSQL_URL: jdbc:mysql://127.0.0.1:3306/calidadSoftware2026
           MYSQL_USER: root
@@ -55,6 +58,10 @@ jobs:
       - run:
           name: Ejecutando pruebas integración
           command: mvn -B test -Dtest=UsuarioServicioIntegrationTest
+      - browser-tools/install-browser-tools
+      - run:
+          name: Ejecutando pruebas funcionales
+          command: mvn -B test -Dtest=UsuarioCrudSeleniumTest -Dselenium.headless=true -Dselenium.baseUrl=https://mern-crud-mpfr.onrender.com/
 
 # Orchestrate jobs using workflows
 # See: https://circleci.com/docs/guides/orchestrate/workflows/ & https://circleci.com/docs/reference/configuration-reference/#workflows
